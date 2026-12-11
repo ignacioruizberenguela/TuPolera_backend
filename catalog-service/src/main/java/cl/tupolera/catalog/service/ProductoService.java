@@ -50,6 +50,34 @@ public class ProductoService {
     }
 
     @Transactional(readOnly = true)
+    public List<ProductoResponse> destacados() {
+        return productoRepository.findByActivoTrueAndDestacadoTrueOrderByIdAsc().stream()
+                .map(mapper::toResponse).toList();
+    }
+
+    @Transactional
+    public List<ProductoResponse> actualizarDestacados(List<Long> productoIds) {
+        if (productoIds == null || productoIds.size() > 100 || productoIds.stream().distinct().count() != productoIds.size()) {
+            throw ApiException.badRequest("Indica hasta 100 IDs de producto únicos.");
+        }
+        List<Producto> productos = productoRepository.findAllByOrderByIdAsc();
+        Map<Long, Producto> porId = new LinkedHashMap<>();
+        productos.forEach(producto -> porId.put(producto.getId(), producto));
+        for (Long id : productoIds) {
+            Producto producto = porId.get(id);
+            if (producto == null || !producto.isActivo()) {
+                throw ApiException.notFound("El producto " + id + " no existe o está inactivo.");
+            }
+        }
+        productos.forEach(producto -> {
+            producto.setDestacado(producto.isActivo() && productoIds.contains(producto.getId()));
+            producto.setFechaActualizacion(LocalDateTime.now());
+        });
+        productoRepository.saveAll(productos);
+        return destacados();
+    }
+
+    @Transactional(readOnly = true)
     public List<ProductoResponse> listarPorCategoria(Long categoriaId, boolean incluirInactivos) {
         if (!categoriaRepository.existsById(categoriaId)) {
             throw ApiException.notFound("La categoría no existe.");
@@ -164,6 +192,9 @@ public class ProductoService {
         producto.setImagen(Texto.limpiar(request.imagen()));
         producto.setStockCritico(
                 request.stockCritico() == null ? Producto.STOCK_CRITICO_POR_DEFECTO : request.stockCritico());
+        if (request.destacado() != null) {
+            producto.setDestacado(request.destacado());
+        }
         producto.setFechaActualizacion(LocalDateTime.now());
 
         producto.getAtributos().clear();

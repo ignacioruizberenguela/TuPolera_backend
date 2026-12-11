@@ -9,7 +9,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 class BoletaTest {
 
     private static Boleta nueva() {
-        return new Boleta(7L, "TP-abc", "clave-0001", "h".repeat(64), ResultadoPago.APROBADO);
+        return new Boleta(7L, "TP-abc", "clave-0001", "h".repeat(64));
     }
 
     @Test

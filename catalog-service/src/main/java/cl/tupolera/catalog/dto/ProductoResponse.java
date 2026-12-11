@@ -27,6 +27,7 @@ public record ProductoResponse(
         int stockCritico,
         boolean critico,
         List<String> tallasCriticas,
+        boolean destacado,
         boolean activo,
         LocalDateTime fechaCreacion,
         LocalDateTime fechaActualizacion) {

@@ -26,7 +26,7 @@ spring:
             - id: sales-service
               uri: ${SALES_SERVICE_URL:http://localhost:8083}
               predicates:
-                - Path=/api/v1/boletas/**,/api/v1/despacho/**
+                - Path=/api/v1/boletas/**,/api/v1/despacho/**,/api/v1/contacto/**
 
             # ---- Documentación OpenAPI de cada servicio (para el Swagger UI agregado) ----
             - id: docs-auth

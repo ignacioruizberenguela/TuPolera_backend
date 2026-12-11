@@ -12,6 +12,7 @@ spring:
     password: ${DB_PASSWORD}
   jpa:
     open-in-view: false
+    database-platform: org.hibernate.dialect.MySQLDialect
     hibernate:
       # El esquema lo crea schema.sql; Hibernate no modifica las tablas.
       ddl-auto: none

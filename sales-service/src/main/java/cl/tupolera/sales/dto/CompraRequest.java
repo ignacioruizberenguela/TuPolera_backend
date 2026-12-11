@@ -26,9 +26,5 @@ public record CompraRequest(
         @Size(max = 100, message = "Una compra admite hasta 100 líneas")
         List<@Valid @NotNull(message = "Los ítems no pueden ser nulos") ItemCompraRequest> items,
 
-        @NotNull(message = "El destino es obligatorio") @Valid DestinoRequest destino,
-
-        @Schema(description = "Resultado de la simulación de pago elegido por el cliente")
-        @NotNull(message = "El resultado del pago es obligatorio (APROBADO o RECHAZADO)")
-        ResultadoPago resultadoPago) {
+        @NotNull(message = "El destino es obligatorio") @Valid DestinoRequest destino) {
 }

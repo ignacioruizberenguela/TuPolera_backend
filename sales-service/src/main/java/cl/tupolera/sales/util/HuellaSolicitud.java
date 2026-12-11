@@ -31,7 +31,6 @@ public final class HuellaSolicitud {
 
         String canonico = String.join("\n",
                 "items=" + items,
-                "pago=" + r.resultadoPago(),
                 "dir=" + r.destino().direccion().strip(),
                 "lat=" + String.format(Locale.ROOT, "%.7f", r.destino().latitud()),
                 "lng=" + String.format(Locale.ROOT, "%.7f", r.destino().longitud()));

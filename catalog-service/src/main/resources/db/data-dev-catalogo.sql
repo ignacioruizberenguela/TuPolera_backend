@@ -122,3 +122,24 @@ INSERT IGNORE INTO producto_variante (producto_id, talla, stock, version) VALUES
 INSERT IGNORE INTO variante_medida (variante_id, clave, valor) VALUES ((SELECT id FROM producto_variante WHERE producto_id = 6 AND talla = 'Única'), 'contorno_cabeza', 57);
 INSERT IGNORE INTO variante_medida (variante_id, clave, valor) VALUES ((SELECT id FROM producto_variante WHERE producto_id = 6 AND talla = 'Única'), 'profundidad', 10);
 
+-- Productos adicionales para probar filtros, paginación de catálogo, stock y selección de destacados.
+INSERT IGNORE INTO producto (id, codigo, nombre, descripcion, precio, descuento, color, categoria_id, imagen, stock_critico, activo, destacado, fecha_creacion, fecha_actualizacion) VALUES
+	(7, 'POL-003', 'Ocean Blue', 'Polera de algodón azul para uso diario.', 13990, 0, 'azul', 1, 'imagen7', 4, 1, 1, NOW(), NOW()),
+	(8, 'POL-004', 'Forest Green', 'Polera verde de calce clásico.', 14990, 15, 'verde', 1, 'imagen8', 4, 1, 0, NOW(), NOW()),
+	(9, 'PLN-003', 'Grey Core', 'Polerón gris de abrigo liviano.', 27990, 10, 'gris', 2, 'imagen9', 3, 1, 0, NOW(), NOW()),
+	(10, 'PLN-004', 'Night Runner', 'Polerón negro con capucha.', 31990, 20, 'negro', 2, 'imagen10', 3, 1, 0, NOW(), NOW()),
+	(11, 'GOR-003', 'Red Trucker', 'Gorra roja de malla y visera curva.', 9990, 0, 'rojo', 3, 'imagen11', 3, 1, 0, NOW(), NOW()),
+	(12, 'GOR-004', 'Stone Beanie', 'Gorro tejido en tono gris.', 10990, 5, 'gris', 3, 'imagen12', 3, 1, 0, NOW(), NOW());
+
+INSERT IGNORE INTO producto_atributo (producto_id, clave, valor) VALUES
+	(7, 'tipo_manga', 'Corta'), (8, 'tipo_manga', 'Larga'),
+	(9, 'tipo_capucha', 'Sin capucha'), (10, 'tipo_capucha', 'Con capucha'),
+	(11, 'tipo_gorro', 'Trucker'), (12, 'tipo_gorro', 'Beanie');
+
+INSERT IGNORE INTO producto_variante (producto_id, talla, stock, version) VALUES
+	(7, 'S', 8, 0), (7, 'M', 14, 0), (7, 'L', 9, 0), (7, 'XL', 4, 0),
+	(8, 'S', 5, 0), (8, 'M', 11, 0), (8, 'L', 7, 0), (8, 'XL', 2, 0),
+	(9, 'S', 3, 0), (9, 'M', 8, 0), (9, 'L', 6, 0), (9, 'XL', 2, 0),
+	(10, 'S', 4, 0), (10, 'M', 10, 0), (10, 'L', 8, 0), (10, 'XL', 3, 0),
+	(11, 'Única', 12, 0), (12, 'Única', 9, 0);
+

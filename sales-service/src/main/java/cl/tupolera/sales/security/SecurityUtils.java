@@ -25,4 +25,10 @@ public final class SecurityUtils {
         }
         throw ApiException.unauthorized("Debes iniciar sesión con un token válido.");
     }
+
+    public static boolean esAdministrador() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ADMINISTRADOR".equals(authority.getAuthority()));
+    }
 }

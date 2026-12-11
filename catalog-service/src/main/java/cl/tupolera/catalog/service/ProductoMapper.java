@@ -56,6 +56,7 @@ public class ProductoMapper {
                 p.getStockCritico(),
                 !criticas.isEmpty(),
                 criticas,
+                p.isDestacado(),
                 p.isActivo(),
                 p.getFechaCreacion(),
                 p.getFechaActualizacion());

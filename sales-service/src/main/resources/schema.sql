@@ -59,8 +59,8 @@ CREATE TABLE IF NOT EXISTS boleta (
     estado                   VARCHAR(12)   NOT NULL,
     estado_inventario        VARCHAR(15)   NOT NULL,
     motivo_rechazo           VARCHAR(255)  NULL,
-    -- Resultado del pago SIMULADO que eligió el cliente en el frontend (no es una autorización bancaria real).
-    resultado_pago           VARCHAR(10)   NOT NULL,
+    -- Nulo mientras no exista una confirmación verificada de un proveedor de pago.
+    resultado_pago           VARCHAR(10)   NULL,
     referencia_descuento     VARCHAR(64)   NULL,
 
     -- Idempotencia: la misma clave del mismo usuario no puede crear dos boletas.
@@ -101,12 +101,12 @@ CREATE TABLE IF NOT EXISTS boleta (
     CONSTRAINT ck_boleta_estado CHECK (estado IN ('PENDIENTE', 'APROBADA', 'RECHAZADA')),
     CONSTRAINT ck_boleta_estado_inventario CHECK (
         estado_inventario IN ('NO_APLICA', 'PENDIENTE', 'DESCONTADO', 'REVERTIDO', 'INCIERTO')),
-    CONSTRAINT ck_boleta_resultado_pago CHECK (resultado_pago IN ('APROBADO', 'RECHAZADO')),
+    CONSTRAINT ck_boleta_resultado_pago CHECK (resultado_pago IS NULL OR resultado_pago IN ('APROBADO', 'RECHAZADO')),
     -- Combinaciones coherentes: una boleta aprobada tiene el inventario descontado; una pendiente tiene el
     -- inventario por confirmar; una rechazada no tiene descuento vigente.
     CONSTRAINT ck_boleta_aprobada_descontada CHECK (estado <> 'APROBADA' OR estado_inventario = 'DESCONTADO'),
     CONSTRAINT ck_boleta_pendiente_por_confirmar CHECK (
-        estado <> 'PENDIENTE' OR estado_inventario IN ('PENDIENTE', 'INCIERTO')),
+        estado <> 'PENDIENTE' OR estado_inventario IN ('PENDIENTE', 'INCIERTO', 'DESCONTADO')),
     CONSTRAINT ck_boleta_rechazada_sin_descuento CHECK (
         estado <> 'RECHAZADA' OR estado_inventario IN ('NO_APLICA', 'REVERTIDO')),
     CONSTRAINT ck_boleta_montos CHECK (
@@ -116,6 +116,36 @@ CREATE TABLE IF NOT EXISTS boleta (
         despacho_latitud BETWEEN -90 AND 90 AND despacho_longitud BETWEEN -180 AND 180
         AND despacho_distancia_km >= 0)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+-- Actualiza instalaciones previas de forma aditiva, sin borrar órdenes.
+SET @resultado_pago_not_null = (
+    SELECT COUNT(*) FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = 'boleta'
+      AND column_name = 'resultado_pago' AND is_nullable = 'NO'
+);
+SET @resultado_pago_migration = IF(@resultado_pago_not_null > 0,
+    'ALTER TABLE boleta MODIFY COLUMN resultado_pago VARCHAR(10) NULL', 'SELECT 1');
+PREPARE resultado_pago_stmt FROM @resultado_pago_migration;
+EXECUTE resultado_pago_stmt;
+DEALLOCATE PREPARE resultado_pago_stmt;
+SET @pending_check_clause = (
+    SELECT check_clause FROM information_schema.check_constraints
+    WHERE constraint_schema = DATABASE() AND constraint_name = 'ck_boleta_pendiente_por_confirmar'
+    LIMIT 1
+);
+SET @pending_check_needs_update = IF(@pending_check_clause IS NULL
+    OR @pending_check_clause NOT LIKE '%DESCONTADO%', 1, 0);
+SET @pending_check_drop = IF(@pending_check_needs_update = 1 AND @pending_check_clause IS NOT NULL,
+    'ALTER TABLE boleta DROP CHECK ck_boleta_pendiente_por_confirmar', 'SELECT 1');
+PREPARE pending_check_stmt FROM @pending_check_drop;
+EXECUTE pending_check_stmt;
+DEALLOCATE PREPARE pending_check_stmt;
+SET @pending_check_add = IF(@pending_check_needs_update = 1,
+    'ALTER TABLE boleta ADD CONSTRAINT ck_boleta_pendiente_por_confirmar CHECK (estado <> ''PENDIENTE'' OR estado_inventario IN (''PENDIENTE'', ''INCIERTO'', ''DESCONTADO''))',
+    'SELECT 1');
+PREPARE pending_check_add_stmt FROM @pending_check_add;
+EXECUTE pending_check_add_stmt;
+DEALLOCATE PREPARE pending_check_add_stmt;
 
 -- ---------------------------------------------------------------------------
 -- Detalle de la boleta: fotografía de cada producto comprado (no cambia aunque el producto se modifique).
@@ -160,4 +190,18 @@ CREATE TABLE IF NOT EXISTS boleta_evento (
     PRIMARY KEY (id),
     CONSTRAINT fk_evento_boleta FOREIGN KEY (boleta_id) REFERENCES boleta (id) ON DELETE CASCADE,
     INDEX idx_evento_boleta_fecha (boleta_id, fecha)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+CREATE TABLE IF NOT EXISTS contacto_mensaje (
+    id               BIGINT       NOT NULL AUTO_INCREMENT,
+    nombre           VARCHAR(80)  NOT NULL,
+    apellido         VARCHAR(80)  NOT NULL,
+    correo           VARCHAR(254) NOT NULL,
+    telefono         VARCHAR(20)  NOT NULL,
+    mensaje          VARCHAR(2000) NOT NULL,
+    estado           VARCHAR(20)  NOT NULL DEFAULT 'RECIBIDO',
+    fecha_recepcion  DATETIME     NOT NULL,
+    PRIMARY KEY (id),
+    INDEX idx_contacto_fecha (fecha_recepcion),
+    CONSTRAINT ck_contacto_estado CHECK (estado IN ('RECIBIDO', 'EN_REVISION', 'RESPONDIDO'))
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;

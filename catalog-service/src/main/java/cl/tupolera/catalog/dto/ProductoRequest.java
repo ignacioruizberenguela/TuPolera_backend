@@ -53,5 +53,8 @@ public record ProductoRequest(
         Map<@NotBlank(message = "El nombre de la talla no puede estar vacío") String, @Valid @NotNull(message = "Cada talla debe indicar su stock") VarianteRequest> tallas,
 
         @Schema(example = "{\"tipo_manga\": \"Corta\"}")
-        Map<String, Object> atributos) {
+        Map<String, Object> atributos,
+
+        @Schema(description = "Selección compartida para la página de inicio; solo se modifica mediante administración")
+        Boolean destacado) {
 }

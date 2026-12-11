@@ -245,6 +245,36 @@ class ProductoServiceTest {
     }
 
     @Test
+    void soloLosProductosActivosSeleccionadosAparecenComoDestacados() {
+        Producto producto = TestData.producto(poleras, 7L, 5, 8);
+        producto.setDestacado(true);
+        when(productoRepository.findByActivoTrueAndDestacadoTrueOrderByIdAsc()).thenReturn(List.of(producto));
+
+        assertThat(service.destacados()).singleElement().satisfies(respuesta -> {
+            assertThat(respuesta.id()).isEqualTo(7L);
+            assertThat(respuesta.destacado()).isTrue();
+        });
+    }
+
+    @Test
+    void reemplazaLaSeleccionDeDestacadosConLosIdsAdministrados() {
+        Producto primero = TestData.producto(poleras, 1L, 5, 5);
+        primero.setDestacado(true);
+        Producto segundo = TestData.producto(poleras, 2L, 5, 5);
+        List<Producto> productos = List.of(primero, segundo);
+        when(productoRepository.findAllByOrderByIdAsc()).thenReturn(productos);
+        when(productoRepository.findByActivoTrueAndDestacadoTrueOrderByIdAsc())
+                .thenAnswer(invocacion -> productos.stream().filter(Producto::isDestacado).toList());
+
+        List<ProductoResponse> resultado = service.actualizarDestacados(List.of(2L));
+
+        assertThat(primero.isDestacado()).isFalse();
+        assertThat(segundo.isDestacado()).isTrue();
+        assertThat(resultado).extracting(ProductoResponse::id).containsExactly(2L);
+        verify(productoRepository).saveAll(productos);
+    }
+
+    @Test
     void filtraProductosPorCategoria() {
         when(categoriaRepository.existsById(1L)).thenReturn(true);
         when(productoRepository.findByCategoriaIdAndActivoTrueOrderByIdAsc(1L))

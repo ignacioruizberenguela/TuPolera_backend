@@ -141,6 +141,15 @@ class GatewaySecurityRoutingTest {
     }
 
     @Test
+    void contactoEsPublicoYSeEnrutaAventas() {
+        client.post().uri("/api/v1/contacto/mensajes")
+                .exchange()
+                .expectStatus().value(
+                        GatewaySecurityRoutingTest::noEsRechazoNiRutaInexistente
+                );
+    }
+
+    @Test
     void preflightCorsConOrigenPermitido() {
         client.options().uri("/api/v1/productos")
                 .header("Origin", "http://localhost:5173")

@@ -2,6 +2,8 @@ spring:
   datasource:
     url: ${DB_URL:jdbc:mysql://localhost:3306/auth_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
     username: ${DB_USERNAME:tupolera}
+  jpa:
+    database-platform: org.hibernate.dialect.MariaDBDialect
   sql:
     init:
       # En desarrollo se agregan además los usuarios de prueba (después de regiones y comunas).

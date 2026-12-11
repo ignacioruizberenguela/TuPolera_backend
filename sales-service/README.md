@@ -1,34 +1,59 @@
-# sales-service (Etapa 1A: base, cálculos y despacho)
+# sales-service (Órdenes, boletas, despacho y contacto)
 
 Puerto **8083** · Base de datos **`sales_db`** · Java 21 · Spring Boot 3.5.7
 
 Gestiona compras, boletas, despacho y reportes de Tu Polera. Se accede solo a través del API Gateway
 (`http://localhost:8080`).
 
-> **Estado:** Etapa 1A escrita y revisada, **pendiente de compilar y probar localmente**. Las compras, boletas,
-> clientes HTTP (catalog y auth), idempotencia y compensación de inventario llegan en la **Etapa 1B**; los reportes,
-> Swagger completo, Postman y la verificación final, en la **Etapa 2**.
+> Las órdenes quedan en `PENDIENTE_PAGO`. No se acepta un resultado de pago desde el navegador y no se marca una orden
+> como pagada: la integración de proveedor, checkout y webhook está pendiente de elegir un proveedor.
 
-## Qué incluye la Etapa 1A
+## Qué incluye
 
 - Proyecto Spring Boot independiente (Maven Wrapper incluido) con conexión a `sales_db` y `ddl-auto=none`.
 - Seguridad JWT igual que catalog-service: valida firma, expiración y emisor con `JWT_SECRET` y `JWT_ISSUER`
   (los mismos de auth-service); el claim `rol` se convierte en `ROLE_ADMINISTRADOR`, `ROLE_VENDEDOR` o `ROLE_CLIENTE`.
-- Esquema completo (`schema.sql`): `configuracion_despacho`, `boleta`, `boleta_detalle` y `boleta_evento`, con claves
-  únicas, índices y restricciones CHECK. Las tablas de boletas aún no se usan desde código (Etapa 1B).
+- Esquema (`schema.sql`): configuración, órdenes con snapshots, eventos y mensajes de contacto, con claves únicas,
+  índices y restricciones CHECK. Las actualizaciones son aditivas y no eliminan datos.
 - Cálculos reproducibles: precio final, neto/IVA (`Dinero`), distancia Haversine (`Geo`) y precio de despacho
   (`PrecioDespacho`).
 - Configuración de despacho persistida en MySQL (reemplaza a `localStorage`) y cotización de despacho.
 
-## Endpoints de la Etapa 1A (por el Gateway)
+## Endpoints (por el Gateway)
 
 | Método | Ruta | Acceso |
 |---|---|---|
 | GET | `/api/v1/despacho/configuracion` | Cualquier usuario autenticado |
 | PUT | `/api/v1/despacho/configuracion` | Solo ADMINISTRADOR |
 | POST | `/api/v1/despacho/cotizacion` | Cualquier usuario autenticado |
+| POST | `/api/v1/boletas` | CLIENTE |
+| GET | `/api/v1/boletas/mias` | CLIENTE, propio y paginado |
+| GET | `/api/v1/boletas/{id}` | Dueño de la orden o ADMINISTRADOR |
+| GET | `/api/v1/boletas` | Solo ADMINISTRADOR; búsqueda y estado |
+| POST | `/api/v1/contacto/mensajes` | Público, hasta 5 mensajes por IP cada 10 minutos |
 
 Sin token: 401. Rol insuficiente: 403. Datos inválidos: 400 con `detalles` (mismo formato de error que los demás servicios).
+
+### Crear una orden
+
+`POST /api/v1/boletas` recibe `claveIdempotencia`, `items` con `productoId`, `talla` y `cantidad`, y `destino` con
+dirección y coordenadas. El usuario sale del `sub` del JWT y se valida con `auth-service`; catálogo provee el precio
+vigente y el inventario se descuenta mediante la API interna idempotente. El backend guarda los snapshots y responde
+`PENDIENTE_PAGO`. Repetir la misma clave y datos devuelve la misma boleta; reutilizarla con datos distintos devuelve 409.
+No se aceptan precios, totales, usuario, estado o resultado de pago del navegador.
+
+Errores de compra: 400 datos inválidos, 401 sesión vencida/usuario inactivo, 403 rol no permitido, 404 producto o talla
+inexistente, 409 stock insuficiente/conflicto de idempotencia, 422 destino fuera de cobertura y 503 si un servicio
+interno no permite confirmar la reserva. Ante respuesta incierta, reintentar con la misma clave.
+
+El inventario queda descontado como reserva mientras se define pago/cancelación y política de expiración. No hay
+`POST /boletas/{id}/pago` ni webhook todavía; no simules confirmaciones usando `resultadoPago`.
+
+### Contacto
+
+`POST /api/v1/contacto/mensajes` es público, valida nombre, apellido, correo, teléfono y mensaje, guarda el contenido
+como texto y responde `202` con id, estado `RECIBIDO` y fecha UTC. El límite actual es local a cada instancia; para
+despliegues con varias réplicas se debe mover a Gateway o a un almacenamiento compartido.
 
 ### Cotización: `POST /api/v1/despacho/cotizacion`
 
@@ -86,8 +111,9 @@ latitud -33,4372, longitud -70,6506, `esUbicacionPrueba = true`.
 
 ## Variables de entorno
 
-Se usan las que ya existen en tu `.env` (`DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `JWT_ISSUER`) y, en la Etapa 1B,
-`AUTH_SERVICE_URL`, `CATALOG_SERVICE_URL` e `INTERNAL_API_KEY`. **No hace falta cambiar el `.env`.**
+Se usan `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `JWT_ISSUER`, `AUTH_SERVICE_URL`, `CATALOG_SERVICE_URL` e
+`INTERNAL_API_KEY`. Esta última debe ser una clave aleatoria de al menos 32 caracteres e idéntica en `catalog-service`
+y `sales-service`; agrégala a tu `.env` local. No compartas ni subas ese archivo.
 
 Opcional: `SALES_DB_URL`. En desarrollo (perfil por defecto) se usa
 `jdbc:mysql://localhost:3306/sales_db?...`; en producción es obligatoria. (No se modificó `.env.example` porque es un
@@ -125,7 +151,7 @@ Comprobaciones manuales (con sales-service, auth-service y el Gateway levantados
 2. `POST /api/v1/despacho/cotizacion` con Providencia (-33.4251, -70.6167) → `precio` 3500, `distanciaKm` 3.421.
 3. El mismo POST con Buenos Aires (-34.6037, -58.3816) → 400.
 4. `PUT /api/v1/despacho/configuracion` con el token de CLIENTE → 403; con el de ADMINISTRADOR → 200.
-5. En MySQL: `SHOW TABLES FROM sales_db;` → 4 tablas; `SELECT * FROM sales_db.configuracion_despacho;` → 1 fila.
+5. En MySQL: `SHOW TABLES FROM sales_db;` → tablas de configuración, boletas, detalle, eventos y contacto.
 
 ## Decisiones de diseño
 
@@ -135,5 +161,4 @@ Comprobaciones manuales (con sales-service, auth-service y el Gateway levantados
   cálculo) y de la bodega usada, además de los productos (nombre, imagen, precios, talla), para no depender de que
   auth, catalog o Google Maps cambien después.
 - El esquema impone combinaciones coherentes de estado e inventario y que `total = subtotal + despacho` y
-  `neto + iva = subtotal`. Si en la Etapa 1B hiciera falta cambiar columnas de `boleta*`, como `schema.sql` usa
-  `CREATE TABLE IF NOT EXISTS`, bastaría borrar esas tablas **solo de sales_db** en tu entorno de desarrollo.
+  `neto + iva = subtotal`. Las órdenes existentes no se borran durante la migración.

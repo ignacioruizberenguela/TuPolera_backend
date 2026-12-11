@@ -56,7 +56,7 @@ public class Boleta {
     @Column(name = "motivo_rechazo")
     private String motivoRechazo;
     @Enumerated(EnumType.STRING)
-    @Column(name = "resultado_pago", nullable = false)
+    @Column(name = "resultado_pago")
     private ResultadoPago resultadoPago;
     @Column(name = "referencia_descuento")
     private String referenciaDescuento;
@@ -103,14 +103,12 @@ public class Boleta {
     }
 
     /** Compra nueva. El número BOL-0001 se asigna después de insertar (ver asignarNumero). */
-    public Boleta(Long usuarioId, String numeroOperacion, String claveIdempotencia, String huellaSolicitud,
-            ResultadoPago resultadoPago) {
+    public Boleta(Long usuarioId, String numeroOperacion, String claveIdempotencia, String huellaSolicitud) {
         this.usuarioId = usuarioId;
         this.numeroOperacion = numeroOperacion;
         this.claveIdempotencia = claveIdempotencia;
         this.huellaSolicitud = huellaSolicitud;
-        this.resultadoPago = resultadoPago;
-        // Estado inicial seguro: por confirmar. Cumple las restricciones del esquema hasta que se decida.
+        this.resultadoPago = null;
         this.estado = EstadoBoleta.PENDIENTE;
         this.estadoInventario = EstadoInventario.PENDIENTE;
         this.fecha = LocalDateTime.now(ZoneOffset.UTC);

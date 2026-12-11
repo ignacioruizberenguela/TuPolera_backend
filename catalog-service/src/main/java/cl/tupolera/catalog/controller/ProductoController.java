@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import cl.tupolera.catalog.dto.ProductoRequest;
 import cl.tupolera.catalog.dto.ProductoResponse;
+import cl.tupolera.catalog.dto.DestacadosRequest;
 import cl.tupolera.catalog.security.SecurityUtils;
 import cl.tupolera.catalog.service.ProductoService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -44,6 +45,20 @@ public class ProductoController {
             @Parameter(description = "Solo tiene efecto para ADMINISTRADOR y VENDEDOR")
             @RequestParam(defaultValue = "false") boolean incluirInactivos) {
         return productoService.listar(incluirInactivos && SecurityUtils.puedeVerInactivos());
+    }
+
+    @GetMapping("/destacados")
+    @Operation(summary = "Listar productos destacados activos")
+    public List<ProductoResponse> destacados() {
+        return productoService.destacados();
+    }
+
+    @PutMapping("/destacados")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    @SecurityRequirement(name = "bearerAuth")
+    @Operation(summary = "Actualizar selección de destacados (solo ADMINISTRADOR)")
+    public List<ProductoResponse> actualizarDestacados(@jakarta.validation.Valid @RequestBody DestacadosRequest request) {
+        return productoService.actualizarDestacados(request.productoIds());
     }
 
     @GetMapping("/criticos")

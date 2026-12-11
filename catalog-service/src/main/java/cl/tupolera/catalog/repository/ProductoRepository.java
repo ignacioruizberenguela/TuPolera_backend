@@ -12,6 +12,8 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
 
     List<Producto> findByActivoTrueOrderByIdAsc();
 
+    List<Producto> findByActivoTrueAndDestacadoTrueOrderByIdAsc();
+
     List<Producto> findByCategoriaIdOrderByIdAsc(Long categoriaId);
 
     List<Producto> findByCategoriaIdAndActivoTrueOrderByIdAsc(Long categoriaId);

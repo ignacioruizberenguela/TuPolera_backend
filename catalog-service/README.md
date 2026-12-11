@@ -5,10 +5,8 @@ Puerto **8082** · Base de datos **`catalog_db`** · Java 21 · Spring Boot 3.5.
 Administra categorías configurables, productos con variantes por talla y stock.
 Solo se accede a través del API Gateway (`http://localhost:8080`).
 
-> **Estado:** código escrito y revisado, **aún sin compilar ni ejecutar** por quien lo desarrolló.
-> Sigue la sección "Cómo verificar" y envía el resultado de Maven si algo falla.
-> **Etapa 2** (operaciones internas `/internal/**`) escrita y revisada, pendiente de verificar localmente: ver la sección
-> "Operaciones internas de inventario" y "Pruebas".
+> Inventario interno y selección de productos destacados protegidos por los servicios; ejecutar las pruebas indicadas
+> antes de desplegar.
 
 ## Modelo (catalog_db)
 
@@ -18,7 +16,7 @@ Solo se accede a través del API Gateway (`http://localhost:8080`).
 | `categoria_talla` | tallas de la categoría, en orden (cualquier sistema: S, M; 38, 40; Única) |
 | `categoria_atributo` / `categoria_atributo_opcion` | atributos (texto, numero, seleccion, booleano), obligatorio, opciones |
 | `categoria_medida` | medidas (nombre, unidad, solicitarCliente, registrarProducto) |
-| `producto` | codigo (único), nombre, descripcion, precio (CLP, IVA incluido), descuento %, color, categoria_id, imagen, stock_critico (5 por defecto), activo, fechas |
+| `producto` | codigo (único), nombre, descripcion, precio (CLP, IVA incluido), descuento %, color, categoria_id, imagen, stock_critico, activo, destacado, fechas |
 | `producto_atributo` | valor de cada atributo del producto (por clave) |
 | `producto_variante` | **stock por talla** (+ `version` para concurrencia optimista) |
 | `variante_medida` | medidas de cada talla |
@@ -33,11 +31,13 @@ Sin claves foráneas hacia `auth_db` ni `sales_db`. El **stock general** de un p
 | GET | `/api/v1/productos/{id}` | Público (activos) |
 | GET | `/api/v1/productos/categoria/{categoriaId}` | Público |
 | GET | `/api/v1/productos/criticos` | ADMINISTRADOR |
+| GET | `/api/v1/productos/destacados` | Público (productos activos destacados) |
+| PUT | `/api/v1/productos/destacados` | Solo ADMINISTRADOR (`{"productoIds":[1,3]}`) |
 | POST / PUT / DELETE | `/api/v1/productos[/{id}]` | ADMINISTRADOR (DELETE = desactivación lógica) |
 | GET | `/api/v1/categorias[/{id}]` | Público (activas). VENDEDOR/ADMINISTRADOR: `?incluirInactivas=true` |
 | POST / PUT / DELETE | `/api/v1/categorias[/{id}]` | ADMINISTRADOR |
 
-Forma del producto (compatible con el frontend): `tallas` es un objeto `talla -> {stock, medidas}` y
+Forma del producto (compatible con el frontend): incluye `destacado`; `tallas` es un objeto `talla -> {stock, medidas}` y
 `atributos` un objeto `clave -> valor`; además incluye `codigo`, `stock`, `stockCritico`, `critico`, `tallasCriticas`,
 `activo`, `precioFinal` (precio con descuento) y fechas.
 
@@ -52,7 +52,7 @@ Forma del producto (compatible con el frontend): `tallas` es un objeto `talla ->
 - `DELETE` de categoría: con productos activos → 409; solo con inactivos → se desactiva; sin productos → se elimina.
 - Editar un producto reemplaza su stock con el valor enviado. Si una venta cambia ese stock mientras se guarda, la
   edición falla con 409 en lugar de pisarlo (control optimista por `version`).
-- Los datos de ejemplo (3 categorías y 6 productos del frontend) se cargan solo con el perfil `dev`.
+- Los datos de ejemplo (3 categorías y 12 productos) se cargan solo con el perfil `dev`; `INSERT IGNORE` evita pisar cambios posteriores.
 
 ## Seguridad
 
@@ -76,12 +76,13 @@ Pruebas: ver la sección "Pruebas" al final.
 
 Comprobaciones manuales (con los tres servicios levantados):
 
-1. `GET http://localhost:8080/api/v1/productos` → 6 productos de ejemplo (sin token).
+1. `GET http://localhost:8080/api/v1/productos` → 12 productos de ejemplo (sin token).
 2. `GET http://localhost:8080/api/v1/categorias` → 3 categorías con tallas, atributos y medidas.
 3. `GET http://localhost:8080/api/v1/productos/criticos` sin token → 401; con token de CLIENTE/VENDEDOR → 403; con ADMINISTRADOR → 200.
 4. `POST /api/v1/categorias` con el token de ADMINISTRADOR → 201; con el de CLIENTE → 403.
 5. `http://localhost:8080/swagger-ui.html` → seleccionar `catalog-service`.
-6. En MySQL: `SELECT COUNT(*) FROM catalog_db.producto;` → 6.
+6. `GET /api/v1/productos/destacados` → producto inicial Ocean Blue; selección editable por administrador.
+7. En MySQL: `SELECT COUNT(*) FROM catalog_db.producto;` → 12.
 
 Colección Postman: `postman/tupolera-catalog.postman_collection.json`.
 

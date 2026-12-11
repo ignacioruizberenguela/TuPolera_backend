@@ -71,6 +71,7 @@ CREATE TABLE IF NOT EXISTS producto (
     imagen               LONGTEXT     NULL,
     stock_critico        INT          NOT NULL DEFAULT 5,
     activo               TINYINT(1)   NOT NULL DEFAULT 1,
+    destacado            TINYINT(1)   NOT NULL DEFAULT 0,
     fecha_creacion       DATETIME     NOT NULL,
     fecha_actualizacion  DATETIME     NOT NULL,
     PRIMARY KEY (id),
@@ -81,6 +82,16 @@ CREATE TABLE IF NOT EXISTS producto (
     CONSTRAINT ck_producto_stock_critico CHECK (stock_critico >= 0),
     INDEX idx_producto_categoria (categoria_id)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
+
+SET @destacado_column_exists = (
+    SELECT COUNT(*) FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND table_name = 'producto' AND column_name = 'destacado'
+);
+SET @destacado_column_migration = IF(@destacado_column_exists = 0,
+    'ALTER TABLE producto ADD COLUMN destacado TINYINT(1) NOT NULL DEFAULT 0', 'SELECT 1');
+PREPARE destacado_column_stmt FROM @destacado_column_migration;
+EXECUTE destacado_column_stmt;
+DEALLOCATE PREPARE destacado_column_stmt;
 
 -- Valores de los atributos de cada producto (clave definida en categoria_atributo).
 CREATE TABLE IF NOT EXISTS producto_atributo (

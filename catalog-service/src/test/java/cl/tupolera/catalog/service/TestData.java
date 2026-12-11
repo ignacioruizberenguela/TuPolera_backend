@@ -62,7 +62,7 @@ final class TestData {
 
     static ProductoRequest solicitud(Map<String, VarianteRequest> tallas, Map<String, Object> atributos) {
         return new ProductoRequest(" POL-010 ", " Urban Red ", "Polera liviana", 12990, null, "rojo", 1L,
-                "imagen1", null, null, tallas, atributos);
+            "imagen1", null, null, tallas, atributos, null);
     }
 
     static Map<String, VarianteRequest> tallasValidas() {
